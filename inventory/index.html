@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beverage Inventory Manager</title>
+<style>
+  :root{
+    --bg:#f5f7fa; --card:#fff; --ink:#1d2433; --muted:#667085; --line:#e4e7ec;
+    --brand:#0e7490; --brand-ink:#fff; --ok:#15803d; --ok-bg:#dcfce7;
+    --warn:#b45309; --warn-bg:#fef3c7; --bad:#b91c1c; --bad-bg:#fee2e2; --info-bg:#e0f2fe;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:var(--brand);color:var(--brand-ink);padding:14px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  header h1{font-size:19px;margin:0;font-weight:650}
+  header .today{opacity:.85;font-size:13px;margin-left:auto}
+  nav{display:flex;gap:4px;flex-wrap:wrap;padding:0 20px;background:#fff;border-bottom:1px solid var(--line)}
+  nav button{border:0;background:none;padding:12px 14px;font:inherit;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;position:relative}
+  nav button.active{color:var(--brand);border-bottom-color:var(--brand);font-weight:600}
+  .badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--bad);color:#fff;font-size:12px;text-align:center;margin-left:4px}
+  main{max-width:1200px;margin:0 auto;padding:20px}
+  section.tab{display:none} section.tab.active{display:block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+  .card h2{font-size:16px;margin:0 0 12px}
+  .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;cursor:default}
+  .stat .n{font-size:28px;font-weight:700}
+  .stat .l{color:var(--muted);font-size:13px}
+  .stat.bad .n{color:var(--bad)} .stat.warn .n{color:var(--warn)} .stat.ok .n{color:var(--ok)}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:600;background:#fafbfc}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .table-wrap{overflow-x:auto}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+  .pill.ok{background:var(--ok-bg);color:var(--ok)} .pill.warn{background:var(--warn-bg);color:var(--warn)}
+  .pill.bad{background:var(--bad-bg);color:var(--bad)} .pill.info{background:var(--info-bg);color:var(--brand)}
+  .pill.muted{background:#f2f4f7;color:var(--muted)}
+  button.btn,a.btn{display:inline-block;border:1px solid var(--line);background:#fff;color:var(--ink);padding:7px 12px;border-radius:8px;font:inherit;font-size:14px;cursor:pointer;text-decoration:none}
+  button.btn:hover{background:#f8fafc}
+  .btn.primary{background:var(--brand);color:#fff;border-color:var(--brand)} .btn.primary:hover{background:#0b5f75}
+  .btn.danger{color:var(--bad);border-color:#fecaca} .btn.sm{padding:3px 8px;font-size:13px}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .toolbar .spacer{flex:1}
+  input,select,textarea{font:inherit;padding:7px 9px;border:1px solid #d0d5dd;border-radius:8px;background:#fff;color:var(--ink);width:100%}
+  label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+  .form{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+  .form .full{grid-column:1/-1}
+  .alert{border-radius:8px;padding:10px 14px;margin-bottom:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .alert.bad{background:var(--bad-bg);color:#7f1d1d} .alert.warn{background:var(--warn-bg);color:#78350f} .alert.info{background:var(--info-bg);color:#0c4a6e}
+  .alert .grow{flex:1;min-width:200px}
+  .muted{color:var(--muted)} .empty{color:var(--muted);text-align:center;padding:24px}
+  dialog{border:0;border-radius:12px;padding:0;width:min(620px,94vw);box-shadow:0 20px 50px rgba(0,0,0,.25)}
+  dialog::backdrop{background:rgba(15,23,42,.45)}
+  dialog .head{padding:14px 18px;border-bottom:1px solid var(--line);font-weight:650}
+  dialog .body{padding:18px} dialog .foot{padding:12px 18px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1d2433;color:#fff;padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:99}
+  .toast.show{opacity:1}
+  .row-actions{white-space:nowrap;display:flex;gap:4px;justify-content:flex-end}
+  .help{font-size:13px;color:var(--muted);margin-top:4px}
+  @media print{nav,header .today,.toolbar,.row-actions,button{display:none!important} section.tab{display:none!important} section.tab.active{display:block!important} body{background:#fff}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🥤 Beverage Inventory Manager</h1>
+  <span class="today" id="todayLabel"></span>
+</header>
+<nav id="nav">
+  <button data-tab="dashboard" class="active">Dashboard <span id="alertBadge"></span></button>
+  <button data-tab="products">Products</button>
+  <button data-tab="stock">Batches &amp; Expiry</button>
+  <button data-tab="movements">Stock In / Out</button>
+  <button data-tab="reports">Reports</button>
+  <button data-tab="settings">Settings &amp; Backup</button>
+</nav>
+
+<main>
+  <!-- DASHBOARD -->
+  <section class="tab active" id="tab-dashboard">
+    <div class="grid" id="stats" style="margin-bottom:16px"></div>
+    <div class="card">
+      <h2>Alerts</h2>
+      <div id="alertsList"></div>
+    </div>
+    <div class="card">
+      <div class="toolbar"><h2 style="margin:0">Quick actions</h2></div>
+      <div class="toolbar">
+        <button class="btn primary" onclick="openReceive()">+ Receive stock</button>
+        <button class="btn" onclick="openSell()">Record sale</button>
+        <button class="btn" onclick="openRemove()">Remove / write off</button>
+        <button class="btn" onclick="openProduct()">+ New product</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- PRODUCTS -->
+  <section class="tab" id="tab-products">
+    <div class="card">
+      <div class="toolbar">
+        <h2 style="margin:0">Products</h2><span class="spacer"></span>
+        <input id="productSearch" placeholder="Search products…" style="max-width:240px" oninput="renderProducts()">
+        <button class="btn primary" onclick="openProduct()">+ Add product</button>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Product</th><th>SKU</th><th>Category</th><th class="num">In stock</th><th class="num">Expired (unsellable)</th><th class="num">Low-stock level</th><th>Status</th><th>Next expiry</th><th></th></tr></thead>
+        <tbody id="productsBody"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- BATCHES -->
+  <section class="tab" id="tab-stock">
+    <div class="card">
+      <div class="toolbar">
+        <h2 style="margin:0">Batches &amp; expiry dates</h2><span class="spacer"></span>
+        <select id="batchFilter" style="max-width:220px" onchange="renderBatches()">
+          <option value="active">Batches with stock</option>
+          <option value="expiring">Expiring soon</option>
+          <option value="expired">Expired</option>
+          <option value="all">All batches (incl. empty)</option>
+        </select>
+        <button class="btn primary" onclick="openReceive()">+ Receive stock</button>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Product</th><th>Batch #</th><th>Received</th><th>Expiry date</th><th>Days left</th><th class="num">Received</th><th class="num">Remaining</th><th>Status</th><th></th></tr></thead>
+        <tbody id="batchesBody"></tbody>
+      </table></div>
+      <p class="help">Batches are sorted by expiry date. Sales automatically use the batch that expires first (FEFO), and expired batches can never be sold.</p>
+    </div>
+  </section>
+
+  <!-- MOVEMENTS -->
+  <section class="tab" id="tab-movements">
+    <div class="card">
+      <div class="toolbar">
+        <h2 style="margin:0">Stock received, sold &amp; removed</h2><span class="spacer"></span>
+        <button class="btn primary" onclick="openReceive()">+ Receive</button>
+        <button class="btn" onclick="openSell()">Sell</button>
+        <button class="btn" onclick="openRemove()">Remove</button>
+      </div>
+      <div class="toolbar">
+        <select id="mvProduct" style="max-width:220px" onchange="renderMovements()"></select>
+        <select id="mvType" style="max-width:160px" onchange="renderMovements()">
+          <option value="">All types</option><option value="received">Received</option><option value="sold">Sold</option><option value="removed">Removed</option>
+        </select>
+        <button class="btn" onclick="exportCSV('movements')">Export CSV</button>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Date</th><th>Type</th><th>Product</th><th>Batch #</th><th class="num">Qty</th><th>Note</th><th></th></tr></thead>
+        <tbody id="movementsBody"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- REPORTS -->
+  <section class="tab" id="tab-reports">
+    <div class="card">
+      <div class="toolbar">
+        <h2 style="margin:0">Inventory report</h2><span class="spacer"></span>
+        <label style="margin:0">From</label><input type="date" id="rFrom" style="max-width:160px" onchange="renderReports()">
+        <label style="margin:0">To</label><input type="date" id="rTo" style="max-width:160px" onchange="renderReports()">
+        <button class="btn" onclick="exportCSV('report')">Export CSV</button>
+        <button class="btn" onclick="window.print()">Print</button>
+      </div>
+      <p class="help" style="margin-top:0">Received / Sold / Removed are totals for the selected period. Remaining is current stock.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Product</th><th class="num">Received</th><th class="num">Sold</th><th class="num">Removed</th><th class="num">Remaining now</th><th class="num">Stock value</th><th class="num">Sales value</th><th>Status</th></tr></thead>
+        <tbody id="reportBody"></tbody>
+        <tfoot id="reportFoot"></tfoot>
+      </table></div>
+    </div>
+    <div class="card">
+      <div class="toolbar"><h2 style="margin:0">Products close to expiring</h2><span class="spacer"></span>
+        <label style="margin:0">Within</label>
+        <select id="rDays" style="max-width:120px" onchange="renderReports()"><option>30</option><option>60</option><option selected>90</option><option>180</option></select>
+        <span class="muted">days</span>
+        <button class="btn" onclick="exportCSV('expiring')">Export CSV</button>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Expiry date</th><th>Days left</th><th>Product</th><th>Batch #</th><th class="num">Qty</th><th class="num">Value at risk</th></tr></thead>
+        <tbody id="expiringBody"></tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <h2>Waste summary (period)</h2>
+      <div id="wasteSummary"></div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="tab" id="tab-settings">
+    <div class="card">
+      <h2>Alert settings</h2>
+      <div class="form">
+        <div><label>Warn me this many days before expiry</label><input type="number" min="1" id="setAlertDays"><div class="help">Default 30 days.</div></div>
+        <div><label>Default low-stock level for new products</label><input type="number" min="0" id="setDefaultReorder"></div>
+        <div><label>Currency symbol</label><input id="setCurrency" maxlength="4"></div>
+      </div>
+      <div class="toolbar" style="margin-top:12px">
+        <button class="btn primary" onclick="saveSettings()">Save settings</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Notifications &amp; reminders</h2>
+      <p>The app checks for expiring and low-stock items every time it opens, and every hour while it stays open, and shows them on the Dashboard.</p>
+      <div class="toolbar">
+        <button class="btn" onclick="enableNotifications()">Turn on desktop notifications</button>
+        <span id="notifStatus" class="muted"></span>
+      </div>
+      <p style="margin-top:16px"><strong>Reminders when the app is closed:</strong> download a calendar file and open it with Google Calendar, Outlook or Apple Calendar. It adds a reminder for every batch <span class="alertDaysLbl">30</span> days before it expires, plus one on the expiry date. Your phone will remind you even if this app isn't open. Download it again after you receive new stock.</p>
+      <button class="btn primary" onclick="exportICS()">Download expiry reminders (.ics)</button>
+    </div>
+    <div class="card">
+      <h2>Backup &amp; data</h2>
+      <p class="muted">Your data is stored in this browser on this device only. Back it up regularly, and use a backup to move your data to another computer.</p>
+      <div class="toolbar">
+        <button class="btn primary" onclick="backup()">Download backup</button>
+        <label class="btn" style="margin:0;color:var(--ink)">Restore from backup<input type="file" accept=".json" onchange="restore(this)" hidden></label>
+        <button class="btn" onclick="loadSample()">Load sample data</button>
+        <button class="btn danger" onclick="wipe()">Delete all data</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Generic modal -->
+<dialog id="modal"><form method="dialog" id="modalForm">
+  <div class="head" id="modalTitle"></div>
+  <div class="body" id="modalBody"></div>
+  <div class="foot"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" id="modalOk" value="ok">Save</button></div>
+</form></dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ Storage & state ============ */
+const KEY = 'bev-inventory-v1';
+let state = load();
+function blank(){ return {products:[],batches:[],movements:[],settings:{alertDays:30,defaultReorder:10,currency:'$'},notified:{}}; }
+function load(){
+  try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && s.products) { s.settings = Object.assign(blank().settings, s.settings||{}); s.notified ||= {}; return s; } }catch(e){}
+  return blank();
+}
+function save(){ localStorage.setItem(KEY, JSON.stringify(state)); renderAll(); }
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+
+/* ============ Helpers ============ */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function todayStr(d=new Date()){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function addDays(str,n){ const [y,m,d]=str.split('-').map(Number); return todayStr(new Date(y,m-1,d+n)); }
+function daysUntil(str){ const [y,m,d]=str.split('-').map(Number); const t=new Date(); return Math.round((Date.UTC(y,m-1,d)-Date.UTC(t.getFullYear(),t.getMonth(),t.getDate()))/864e5); }
+function fmtDate(str){ if(!str) return ''; const [y,m,d]=str.split('-').map(Number); return new Date(y,m-1,d).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}); }
+const money = n => state.settings.currency + (Number(n)||0).toFixed(2);
+const num = n => (Number(n)||0).toLocaleString();
+const product = id => state.products.find(p=>p.id===id);
+const batch = id => state.batches.find(b=>b.id===id);
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2600); }
+
+function batchStatus(b){
+  const d = daysUntil(b.expiry);
+  if (d < 0) return {key:'expired', label:'Expired', cls:'bad', d};
+  if (d <= state.settings.alertDays) return {key:'expiring', label: d===0?'Expires today':`Expires in ${d}d`, cls:'warn', d};
+  return {key:'ok', label:'Good', cls:'ok', d};
+}
+function productStock(p){
+  const bs = state.batches.filter(b=>b.productId===p.id && b.qtyRemaining>0);
+  const sellable = bs.filter(b=>daysUntil(b.expiry)>=0);
+  const expired = bs.filter(b=>daysUntil(b.expiry)<0);
+  const qty = sellable.reduce((s,b)=>s+b.qtyRemaining,0);
+  const expiredQty = expired.reduce((s,b)=>s+b.qtyRemaining,0);
+  const next = sellable.sort((a,b)=>a.expiry.localeCompare(b.expiry))[0];
+  return {qty, expiredQty, next, low: qty <= (p.reorderLevel||0), out: qty===0};
+}
+function stockPill(st){
+  if (st.out) return '<span class="pill bad">Out of stock</span>';
+  if (st.low) return '<span class="pill warn">Low stock</span>';
+  return '<span class="pill ok">In stock</span>';
+}
+
+/* ============ Alerts ============ */
+function computeAlerts(){
+  const alerts=[];
+  state.batches.filter(b=>b.qtyRemaining>0).sort((a,b)=>a.expiry.localeCompare(b.expiry)).forEach(b=>{
+    const p=product(b.productId); if(!p) return; const s=batchStatus(b);
+    if (s.key==='expired') alerts.push({sev:'bad',key:'exp-'+b.id,batchId:b.id,text:`<strong>${esc(p.name)}</strong> batch <strong>${esc(b.batchNo)}</strong> expired on ${fmtDate(b.expiry)}: ${num(b.qtyRemaining)} ${esc(p.unit)} must not be sold. Remove it from stock.`, plain:`${p.name} batch ${b.batchNo} has EXPIRED (${b.qtyRemaining} ${p.unit}).`, action:'dispose'});
+    else if (s.key==='expiring') alerts.push({sev:'warn',key:'soon-'+b.id,batchId:b.id,text:`<strong>${esc(p.name)}</strong> batch <strong>${esc(b.batchNo)}</strong> expires ${s.d===0?'<strong>today</strong>':`in <strong>${s.d} day${s.d===1?'':'s'}</strong>`} (${fmtDate(b.expiry)}): ${num(b.qtyRemaining)} ${esc(p.unit)} left. Sell or use it first.`, plain:`${p.name} batch ${b.batchNo} expires in ${s.d} days (${b.qtyRemaining} ${p.unit} left).`});
+  });
+  state.products.forEach(p=>{
+    const st=productStock(p);
+    if (st.out) alerts.push({sev:'bad',key:'out-'+p.id,productId:p.id,text:`<strong>${esc(p.name)}</strong> is <strong>out of stock</strong>.`, plain:`${p.name} is out of stock.`, action:'reorder'});
+    else if (st.low) alerts.push({sev:'warn',key:'low-'+p.id,productId:p.id,text:`<strong>${esc(p.name)}</strong> is running low: ${num(st.qty)} ${esc(p.unit)} left (low-stock level ${num(p.reorderLevel)}).`, plain:`${p.name} is low: ${st.qty} ${p.unit} left.`, action:'reorder'});
+  });
+  return alerts;
+}
+function notifyIfNeeded(alerts){
+  if (!('Notification' in window) || Notification.permission!=='granted') return;
+  const today=todayStr(); let changed=false;
+  const fresh = alerts.filter(a=>state.notified[a.key]!==today);
+  if (!fresh.length) return;
+  const title = fresh.length===1 ? 'Inventory alert' : `${fresh.length} inventory alerts`;
+  try{ new Notification(title,{body:fresh.slice(0,4).map(a=>a.plain).join('\n')+(fresh.length>4?`\n…and ${fresh.length-4} more`:''), tag:'bev-inv'}); }catch(e){}
+  fresh.forEach(a=>{state.notified[a.key]=today; changed=true;});
+  // prune old keys
+  Object.keys(state.notified).forEach(k=>{ if(state.notified[k]<addDays(today,-60)) delete state.notified[k]; });
+  if (changed) localStorage.setItem(KEY, JSON.stringify(state));
+}
+function enableNotifications(){
+  if (!('Notification' in window)) { toast('This browser does not support notifications.'); return; }
+  Notification.requestPermission().then(()=>{ renderNotifStatus(); state.notified={}; notifyIfNeeded(computeAlerts()); });
+}
+function renderNotifStatus(){
+  const el=$('notifStatus'); if(!('Notification' in window)){ el.textContent='Not supported in this browser.'; return; }
+  el.textContent = {granted:'✓ Notifications are on.',denied:'Notifications are blocked. Allow them in your browser\'s site settings.',default:'Notifications are off.'}[Notification.permission];
+}
+
+/* ============ Rendering ============ */
+function renderAll(){
+  $('todayLabel').textContent = new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  document.querySelectorAll('.alertDaysLbl').forEach(e=>e.textContent=state.settings.alertDays);
+  renderDashboard(); renderProducts(); renderBatches(); renderMovements(); renderReports();
+}
+function renderDashboard(){
+  const alerts=computeAlerts();
+  const active=state.batches.filter(b=>b.qtyRemaining>0);
+  const expiring=active.filter(b=>batchStatus(b).key==='expiring').length;
+  const expired=active.filter(b=>batchStatus(b).key==='expired').length;
+  const sts=state.products.map(productStock);
+  const low=sts.filter(s=>s.low).length;
+  const units=sts.reduce((s,x)=>s+x.qty,0);
+  const value=state.products.reduce((s,p,i)=>s+sts[i].qty*(p.cost||0),0);
+  $('stats').innerHTML = `
+    <div class="stat"><div class="n">${state.products.length}</div><div class="l">Products</div></div>
+    <div class="stat"><div class="n">${num(units)}</div><div class="l">Units in stock (sellable)</div></div>
+    <div class="stat"><div class="n">${money(value)}</div><div class="l">Stock value (at cost)</div></div>
+    <div class="stat ${expiring?'warn':'ok'}"><div class="n">${expiring}</div><div class="l">Batches expiring within ${state.settings.alertDays} days</div></div>
+    <div class="stat ${expired?'bad':'ok'}"><div class="n">${expired}</div><div class="l">Expired batches still in stock</div></div>
+    <div class="stat ${low?'warn':'ok'}"><div class="n">${low}</div><div class="l">Low / out-of-stock products</div></div>`;
+  $('alertBadge').innerHTML = alerts.length ? `<span class="badge">${alerts.length}</span>` : '';
+  document.title = (alerts.length?`(${alerts.length}) `:'') + 'Beverage Inventory Manager';
+  if (!state.products.length) {
+    $('alertsList').innerHTML = `<div class="alert info"><span class="grow">Welcome! Start by adding your products, then use <strong>Receive stock</strong> to record batches with their expiry dates. Want to look around first? <button class="btn sm" onclick="loadSample()">Load sample data</button></span></div>`;
+  } else if (!alerts.length) {
+    $('alertsList').innerHTML = `<div class="alert info"><span class="grow">✓ All good. Nothing expires in the next ${state.settings.alertDays} days and stock levels are healthy.</span></div>`;
+  } else {
+    $('alertsList').innerHTML = alerts.map(a=>`<div class="alert ${a.sev}"><span class="grow">${a.sev==='bad'?'⛔':'⚠️'} ${a.text}</span>
+      ${a.action==='dispose'?`<button class="btn sm" onclick="openRemove('${a.batchId}','Expired')">Remove from stock</button>`:''}
+      ${a.action==='reorder'?`<button class="btn sm" onclick="openReceive('${a.productId}')">Receive stock</button>`:''}
+      ${a.batchId && a.sev==='warn'?`<button class="btn sm" onclick="openSell('${batch(a.batchId).productId}')">Record sale</button>`:''}</div>`).join('');
+  }
+  notifyIfNeeded(alerts);
+}
+function renderProducts(){
+  const q=($('productSearch').value||'').toLowerCase();
+  const rows=state.products.filter(p=>[p.name,p.sku,p.category].join(' ').toLowerCase().includes(q))
+    .sort((a,b)=>a.name.localeCompare(b.name)).map(p=>{
+    const st=productStock(p); const nx=st.next;
+    return `<tr><td><strong>${esc(p.name)}</strong><div class="muted" style="font-size:12px">${esc(p.unit)}${p.price?` · sells ${money(p.price)}`:''}</div></td>
+      <td>${esc(p.sku)}</td><td>${esc(p.category)}</td>
+      <td class="num"><strong>${num(st.qty)}</strong></td>
+      <td class="num">${st.expiredQty?`<span class="pill bad">${num(st.expiredQty)}</span>`:'0'}</td>
+      <td class="num">${num(p.reorderLevel)}</td><td>${stockPill(st)}</td>
+      <td>${nx?`${fmtDate(nx.expiry)} <span class="pill ${batchStatus(nx).cls}">${batchStatus(nx).d}d</span>`:'<span class="muted">—</span>'}</td>
+      <td><div class="row-actions">
+        <button class="btn sm" onclick="openReceive('${p.id}')">Receive</button>
+        <button class="btn sm" onclick="openSell('${p.id}')">Sell</button>
+        <button class="btn sm" onclick="openProduct('${p.id}')">Edit</button>
+        <button class="btn sm danger" onclick="deleteProduct('${p.id}')">Delete</button></div></td></tr>`;
+  });
+  $('productsBody').innerHTML = rows.join('') || `<tr><td colspan="9" class="empty">No products yet. Click “Add product”.</td></tr>`;
+}
+function renderBatches(){
+  const f=$('batchFilter').value;
+  let bs=state.batches.filter(b=>product(b.productId));
+  if (f==='active') bs=bs.filter(b=>b.qtyRemaining>0);
+  if (f==='expiring') bs=bs.filter(b=>b.qtyRemaining>0 && batchStatus(b).key==='expiring');
+  if (f==='expired') bs=bs.filter(b=>b.qtyRemaining>0 && batchStatus(b).key==='expired');
+  bs.sort((a,b)=>a.expiry.localeCompare(b.expiry));
+  $('batchesBody').innerHTML = bs.map(b=>{
+    const p=product(b.productId), s=batchStatus(b);
+    return `<tr><td>${esc(p.name)}</td><td><strong>${esc(b.batchNo)}</strong></td><td>${fmtDate(b.receivedDate)}</td><td>${fmtDate(b.expiry)}</td>
+      <td>${s.d<0?`${-s.d}d ago`:`${s.d}d`}</td><td class="num">${num(b.qtyReceived)}</td><td class="num"><strong>${num(b.qtyRemaining)}</strong></td>
+      <td>${b.qtyRemaining>0?`<span class="pill ${s.cls}">${s.label}</span>`:'<span class="pill muted">Empty</span>'}</td>
+      <td><div class="row-actions">
+        ${b.qtyRemaining>0?`<button class="btn sm" onclick="openRemove('${b.id}')">Remove</button>`:''}
+        <button class="btn sm" onclick="openBatch('${b.id}')">Edit</button></div></td></tr>`;
+  }).join('') || `<tr><td colspan="9" class="empty">No batches here.</td></tr>`;
+}
+function fillProductSelect(sel, includeAll){
+  const cur=sel.value;
+  sel.innerHTML=(includeAll?'<option value="">All products</option>':'')+state.products.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  sel.value=cur;
+}
+function renderMovements(){
+  fillProductSelect($('mvProduct'),true);
+  const pf=$('mvProduct').value, tf=$('mvType').value;
+  const ms=state.movements.filter(m=>(!pf||m.productId===pf)&&(!tf||m.type===tf)).sort((a,b)=>(b.date+b.ts).localeCompare(a.date+a.ts));
+  const pill={received:'ok',sold:'info',removed:'bad'};
+  $('movementsBody').innerHTML = ms.slice(0,500).map(m=>{
+    const p=product(m.productId), b=batch(m.batchId);
+    return `<tr><td>${fmtDate(m.date)}</td><td><span class="pill ${pill[m.type]}">${m.type[0].toUpperCase()+m.type.slice(1)}</span></td>
+      <td>${esc(p?p.name:'(deleted)')}</td><td>${esc(b?b.batchNo:'')}</td>
+      <td class="num">${m.type==='received'?'+':'−'}${num(m.qty)}</td><td>${esc(m.note)}</td>
+      <td><div class="row-actions"><button class="btn sm danger" title="Undo this entry" onclick="undoMovement('${m.id}')">Undo</button></div></td></tr>`;
+  }).join('') || `<tr><td colspan="7" class="empty">No stock movements recorded yet.</td></tr>`;
+}
+function reportData(){
+  const from=$('rFrom').value, to=$('rTo').value;
+  return state.products.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>{
+    const ms=state.movements.filter(m=>m.productId===p.id && (!from||m.date>=from) && (!to||m.date<=to));
+    const sum=t=>ms.filter(m=>m.type===t).reduce((s,m)=>s+m.qty,0);
+    const sales=ms.filter(m=>m.type==='sold').reduce((s,m)=>s+m.qty*(m.price??p.price??0),0);
+    const st=productStock(p);
+    return {p, received:sum('received'), sold:sum('sold'), removed:sum('removed'), remaining:st.qty, value:st.qty*(p.cost||0), sales, st};
+  });
+}
+function expiringData(){
+  const days=+$('rDays').value;
+  return state.batches.filter(b=>b.qtyRemaining>0 && product(b.productId) && daysUntil(b.expiry)<=days).sort((a,b)=>a.expiry.localeCompare(b.expiry));
+}
+function renderReports(){
+  const rd=reportData(); const T={received:0,sold:0,removed:0,remaining:0,value:0,sales:0};
+  $('reportBody').innerHTML = rd.map(r=>{ Object.keys(T).forEach(k=>T[k]+=r[k]);
+    return `<tr><td>${esc(r.p.name)}</td><td class="num">${num(r.received)}</td><td class="num">${num(r.sold)}</td><td class="num">${num(r.removed)}</td>
+      <td class="num"><strong>${num(r.remaining)}</strong></td><td class="num">${money(r.value)}</td><td class="num">${money(r.sales)}</td><td>${stockPill(r.st)}</td></tr>`; }).join('')
+    || `<tr><td colspan="8" class="empty">No products yet.</td></tr>`;
+  $('reportFoot').innerHTML = rd.length?`<tr><th>Total</th><th class="num">${num(T.received)}</th><th class="num">${num(T.sold)}</th><th class="num">${num(T.removed)}</th><th class="num">${num(T.remaining)}</th><th class="num">${money(T.value)}</th><th class="num">${money(T.sales)}</th><th></th></tr>`:'';
+  $('expiringBody').innerHTML = expiringData().map(b=>{ const p=product(b.productId), s=batchStatus(b);
+    return `<tr><td>${fmtDate(b.expiry)}</td><td><span class="pill ${s.cls}">${s.d<0?`Expired ${-s.d}d ago`:`${s.d} days`}</span></td><td>${esc(p.name)}</td><td>${esc(b.batchNo)}</td>
+      <td class="num">${num(b.qtyRemaining)}</td><td class="num">${money(b.qtyRemaining*(p.cost||0))}</td></tr>`; }).join('')
+    || `<tr><td colspan="6" class="empty">Nothing expires in this window. 🎉</td></tr>`;
+  const from=$('rFrom').value, to=$('rTo').value;
+  const rem=state.movements.filter(m=>m.type==='removed'&&(!from||m.date>=from)&&(!to||m.date<=to));
+  const byReason={}; let cost=0;
+  rem.forEach(m=>{ const r=m.reason||'Other'; byReason[r]=(byReason[r]||0)+m.qty; const p=product(m.productId); cost+=m.qty*(p?.cost||0); });
+  $('wasteSummary').innerHTML = rem.length ? `<p>${num(rem.reduce((s,m)=>s+m.qty,0))} units removed in this period, costing about <strong>${money(cost)}</strong>.</p>
+    <div class="toolbar">${Object.entries(byReason).map(([r,q])=>`<span class="pill ${r==='Expired'?'bad':'muted'}">${esc(r)}: ${num(q)}</span>`).join('')}</div>` : '<p class="muted">No stock removed in this period.</p>';
+}
+
+/* ============ Modal helper ============ */
+let modalHandler=null;
+function modal(title, html, okLabel, onOk){
+  $('modalTitle').textContent=title; $('modalBody').innerHTML=html; $('modalOk').textContent=okLabel||'Save';
+  modalHandler=onOk; $('modal').showModal();
+  const first=$('modalBody').querySelector('input,select'); if(first) first.focus();
+}
+$('modalForm').addEventListener('submit', e=>{
+  if (e.submitter && e.submitter.value==='cancel') return;
+  if (modalHandler){ const err=modalHandler(); if (err){ e.preventDefault(); toast(err); } }
+});
+const v = id => $(id).value.trim();
+
+/* ============ Products ============ */
+function openProduct(id){
+  const p = id ? product(id) : {name:'',sku:'',category:'',unit:'bottles',reorderLevel:state.settings.defaultReorder,cost:'',price:''};
+  modal(id?'Edit product':'New product', `<div class="form">
+    <div class="full"><label>Product name *</label><input id="fName" required value="${esc(p.name)}" placeholder="e.g. Orange Juice 500ml"></div>
+    <div><label>SKU / code</label><input id="fSku" value="${esc(p.sku)}"></div>
+    <div><label>Category</label><input id="fCat" list="catList" value="${esc(p.category)}" placeholder="e.g. Juice, Soda, Water"><datalist id="catList">${[...new Set(state.products.map(x=>x.category).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+    <div><label>Unit</label><input id="fUnit" value="${esc(p.unit)}" placeholder="bottles, cans, cases"></div>
+    <div><label>Low-stock alert level</label><input id="fReorder" type="number" min="0" value="${esc(p.reorderLevel)}"><div class="help">Alert me when sellable stock is at or below this.</div></div>
+    <div><label>Cost price (per unit)</label><input id="fCost" type="number" min="0" step="0.01" value="${esc(p.cost)}"></div>
+    <div><label>Selling price (per unit)</label><input id="fPrice" type="number" min="0" step="0.01" value="${esc(p.price)}"></div>
+  </div>`, id?'Save changes':'Add product', ()=>{
+    const name=v('fName'); if(!name) return 'Please enter a product name.';
+    if (state.products.some(x=>x.name.toLowerCase()===name.toLowerCase() && x.id!==id)) return 'A product with that name already exists.';
+    const data={name, sku:v('fSku'), category:v('fCat'), unit:v('fUnit')||'units', reorderLevel:+v('fReorder')||0, cost:+v('fCost')||0, price:+v('fPrice')||0};
+    if (id) Object.assign(product(id), data); else state.products.push({id:uid(), ...data});
+    save(); toast(id?'Product updated':'Product added');
+  });
+}
+function deleteProduct(id){
+  const p=product(id); const st=productStock(p);
+  if (!confirm(`Delete “${p.name}”?${st.qty+st.expiredQty?`\n\nIt still has ${st.qty+st.expiredQty} ${p.unit} in stock.`:''}\n\nThis also deletes all its batches and stock history. This cannot be undone.`)) return;
+  state.products=state.products.filter(x=>x.id!==id);
+  state.batches=state.batches.filter(b=>b.productId!==id);
+  state.movements=state.movements.filter(m=>m.productId!==id);
+  save(); toast('Product deleted');
+}
+
+/* ============ Stock movements ============ */
+function needProducts(){ if(!state.products.length){ toast('Add a product first.'); openProduct(); return true; } return false; }
+function productOptions(sel){ return state.products.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)}</option>`).join(''); }
+
+function openReceive(pid){
+  if (needProducts()) return;
+  modal('Receive stock (new batch)', `<div class="form">
+    <div class="full"><label>Product *</label><select id="rProd">${productOptions(pid)}</select></div>
+    <div><label>Batch / lot number *</label><input id="rBatch" required placeholder="As printed on the pack"></div>
+    <div><label>Quantity received *</label><input id="rQty" type="number" min="1" required></div>
+    <div><label>Expiry date *</label><input id="rExp" type="date" required></div>
+    <div><label>Date received</label><input id="rDate" type="date" value="${todayStr()}"></div>
+    <div class="full"><label>Note (supplier, invoice #…)</label><input id="rNote"></div>
+  </div>`, 'Receive stock', ()=>{
+    const productId=v('rProd'), batchNo=v('rBatch'), qty=Math.floor(+v('rQty')), expiry=v('rExp'), date=v('rDate')||todayStr();
+    if (!batchNo) return 'Enter the batch number.';
+    if (!(qty>0)) return 'Enter a quantity greater than 0.';
+    if (!expiry) return 'Enter the expiry date.';
+    if (daysUntil(expiry)<0 && !confirm('This expiry date is in the past. The stock will be marked as expired and cannot be sold. Continue?')) return 'Cancelled';
+    let b=state.batches.find(x=>x.productId===productId && x.batchNo.toLowerCase()===batchNo.toLowerCase() && x.expiry===expiry);
+    if (b){ b.qtyReceived+=qty; b.qtyRemaining+=qty; }
+    else { b={id:uid(),productId,batchNo,expiry,receivedDate:date,qtyReceived:qty,qtyRemaining:qty}; state.batches.push(b); }
+    state.movements.push({id:uid(),ts:Date.now(),date,type:'received',productId,batchId:b.id,qty,note:v('rNote')});
+    save(); toast(`Received ${qty} × ${product(productId).name}`);
+    const d=daysUntil(expiry); if (d>=0 && d<=state.settings.alertDays) setTimeout(()=>toast(`Heads up: this batch expires in ${d} days`),2700);
+  });
+}
+
+function openSell(pid){
+  if (needProducts()) return;
+  pid = pid || state.products.slice().sort((a,b)=>a.name.localeCompare(b.name))[0].id;
+  modal('Record sale', `<div class="form">
+    <div class="full"><label>Product *</label><select id="sProd" onchange="sellInfo()">${productOptions(pid)}</select></div>
+    <div><label>Quantity sold *</label><input id="sQty" type="number" min="1" required oninput="sellInfo()"></div>
+    <div><label>Date</label><input id="sDate" type="date" value="${todayStr()}"></div>
+    <div><label>Batch</label><select id="sBatch" onchange="sellInfo()"></select></div>
+    <div><label>Price per unit</label><input id="sPrice" type="number" min="0" step="0.01"></div>
+    <div class="full"><label>Note (customer, receipt #…)</label><input id="sNote"></div>
+    <div class="full" id="sInfo"></div>
+  </div>`, 'Record sale', ()=>{
+    const productId=v('sProd'), qty=Math.floor(+v('sQty')), bsel=v('sBatch');
+    if (!(qty>0)) return 'Enter a quantity greater than 0.';
+    const p=product(productId);
+    let pool=sellable(productId); if (bsel) pool=pool.filter(b=>b.id===bsel);
+    const avail=pool.reduce((s,b)=>s+b.qtyRemaining,0);
+    if (qty>avail) return `Only ${avail} ${p.unit} available to sell${bsel?' in that batch':''}.`;
+    const price=v('sPrice')===''?p.price:+v('sPrice'); let left=qty;
+    for (const b of pool){ if(!left) break; const take=Math.min(left,b.qtyRemaining); b.qtyRemaining-=take; left-=take;
+      state.movements.push({id:uid(),ts:Date.now(),date:v('sDate')||todayStr(),type:'sold',productId,batchId:b.id,qty:take,price,note:v('sNote')}); }
+    save(); toast(`Sold ${qty} × ${p.name}`);
+  });
+  sellInfo(true);
+}
+function sellable(productId){ return state.batches.filter(b=>b.productId===productId && b.qtyRemaining>0 && daysUntil(b.expiry)>=0).sort((a,b)=>a.expiry.localeCompare(b.expiry)); }
+function sellInfo(reset){
+  const pid=$('sProd').value, p=product(pid), pool=sellable(pid);
+  if (reset || $('sBatch').dataset.pid!==pid){
+    $('sBatch').innerHTML=`<option value="">Auto: earliest expiry first</option>`+pool.map(b=>`<option value="${b.id}">${esc(b.batchNo)} · exp ${fmtDate(b.expiry)} · ${b.qtyRemaining} left</option>`).join('');
+    $('sBatch').dataset.pid=pid; $('sPrice').value=p.price||'';
+  }
+  const avail=pool.reduce((s,b)=>s+b.qtyRemaining,0);
+  const expiredQty=productStock(p).expiredQty;
+  $('sInfo').innerHTML = `<div class="alert info" style="margin:0"><span class="grow">${num(avail)} ${esc(p.unit)} available to sell.${expiredQty?` <strong>${num(expiredQty)} expired ${esc(p.unit)} are blocked from sale.</strong>`:''}</span></div>`;
+}
+
+function openRemove(batchId, reason){
+  const pool=state.batches.filter(b=>b.qtyRemaining>0 && product(b.productId)).sort((a,b)=>a.expiry.localeCompare(b.expiry));
+  if (!pool.length){ toast('There is no stock to remove.'); return; }
+  const b0 = batchId ? batch(batchId) : pool[0];
+  modal('Remove / write off stock', `<div class="form">
+    <div class="full"><label>Batch *</label><select id="xBatch" onchange="$('xQty').value=batch(this.value).qtyRemaining">${pool.map(b=>{const p=product(b.productId);return `<option value="${b.id}" ${b.id===b0.id?'selected':''}>${esc(p.name)} · batch ${esc(b.batchNo)} · exp ${fmtDate(b.expiry)} · ${b.qtyRemaining} left${batchStatus(b).key==='expired'?' (EXPIRED)':''}</option>`;}).join('')}</select></div>
+    <div><label>Quantity *</label><input id="xQty" type="number" min="1" value="${b0.qtyRemaining}"></div>
+    <div><label>Reason</label><select id="xReason">${['Expired','Damaged','Used / sampled','Returned to supplier','Stock count correction','Other'].map(r=>`<option ${r===(reason||(batchStatus(b0).key==='expired'?'Expired':''))?'selected':''}>${r}</option>`).join('')}</select></div>
+    <div><label>Date</label><input id="xDate" type="date" value="${todayStr()}"></div>
+    <div class="full"><label>Note</label><input id="xNote"></div>
+  </div>`, 'Remove stock', ()=>{
+    const b=batch(v('xBatch')), qty=Math.floor(+v('xQty'));
+    if (!(qty>0)) return 'Enter a quantity greater than 0.';
+    if (qty>b.qtyRemaining) return `Only ${b.qtyRemaining} left in this batch.`;
+    b.qtyRemaining-=qty;
+    state.movements.push({id:uid(),ts:Date.now(),date:v('xDate')||todayStr(),type:'removed',productId:b.productId,batchId:b.id,qty,reason:v('xReason'),note:[v('xReason'),v('xNote')].filter(Boolean).join(': ')});
+    save(); toast(`Removed ${qty} from batch ${b.batchNo}`);
+  });
+}
+
+function openBatch(id){
+  const b=batch(id), p=product(b.productId);
+  modal(`Edit batch: ${p.name}`, `<div class="form">
+    <div><label>Batch / lot number</label><input id="bNo" value="${esc(b.batchNo)}"></div>
+    <div><label>Expiry date</label><input id="bExp" type="date" value="${b.expiry}"></div>
+    <div><label>Date received</label><input id="bRec" type="date" value="${b.receivedDate}"></div>
+    <div class="full help">To change quantities, use Receive, Sell or Remove (or Undo an entry on the Stock In / Out tab) so your history stays accurate.</div>
+  </div>`, 'Save changes', ()=>{
+    if (!v('bNo')||!v('bExp')) return 'Batch number and expiry date are required.';
+    b.batchNo=v('bNo'); b.expiry=v('bExp'); b.receivedDate=v('bRec')||b.receivedDate; save(); toast('Batch updated');
+  });
+}
+
+function undoMovement(id){
+  const m=state.movements.find(x=>x.id===id); const b=batch(m.batchId);
+  if (!b){ state.movements=state.movements.filter(x=>x.id!==id); save(); return; }
+  if (m.type==='received'){
+    if (b.qtyRemaining<m.qty) { alert('Some of this stock has already been sold or removed, so this entry cannot be undone. Undo those entries first, or use Remove.'); return; }
+    if (!confirm(`Undo receiving ${m.qty} into batch ${b.batchNo}?`)) return;
+    b.qtyRemaining-=m.qty; b.qtyReceived-=m.qty;
+    if (b.qtyReceived<=0) state.batches=state.batches.filter(x=>x.id!==b.id);
+  } else {
+    if (!confirm(`Undo this ${m.type} entry and put ${m.qty} back into batch ${b.batchNo}?`)) return;
+    b.qtyRemaining+=m.qty;
+  }
+  state.movements=state.movements.filter(x=>x.id!==id); save(); toast('Entry undone');
+}
+
+/* ============ Export / backup ============ */
+function download(name, text, type){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); }
+function csv(rows){ return rows.map(r=>r.map(c=>{ c=String(c??''); return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c; }).join(',')).join('\r\n'); }
+function exportCSV(kind){
+  let rows;
+  if (kind==='movements') rows=[['Date','Type','Product','Batch','Qty','Note'],...state.movements.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(m=>[m.date,m.type,product(m.productId)?.name,batch(m.batchId)?.batchNo,m.qty,m.note])];
+  if (kind==='report') rows=[['Product','Received','Sold','Removed','Remaining','Stock value','Sales value'],...reportData().map(r=>[r.p.name,r.received,r.sold,r.removed,r.remaining,r.value.toFixed(2),r.sales.toFixed(2)])];
+  if (kind==='expiring') rows=[['Expiry date','Days left','Product','Batch','Qty'],...expiringData().map(b=>[b.expiry,daysUntil(b.expiry),product(b.productId).name,b.batchNo,b.qtyRemaining])];
+  download(`inventory-${kind}-${todayStr()}.csv`, csv(rows), 'text/csv'); toast('CSV downloaded');
+}
+function exportICS(){
+  const bs=state.batches.filter(b=>b.qtyRemaining>0 && product(b.productId) && daysUntil(b.expiry)>=0);
+  if (!bs.length){ toast('No upcoming expiry dates to export.'); return; }
+  const icsEsc=s=>String(s).replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
+  const d8=s=>s.replace(/-/g,''); const stamp=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+  const ev=(uidv,date,summary,desc)=>['BEGIN:VEVENT',`UID:${uidv}@bev-inventory`,`DTSTAMP:${stamp}`,`DTSTART;VALUE=DATE:${d8(date)}`,`DTEND;VALUE=DATE:${d8(addDays(date,1))}`,`SUMMARY:${icsEsc(summary)}`,`DESCRIPTION:${icsEsc(desc)}`,'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${icsEsc(summary)}`,'TRIGGER:PT9H','END:VALARM','END:VEVENT'];
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Beverage Inventory//EN','CALSCALE:GREGORIAN','X-WR-CALNAME:Inventory expiry reminders'];
+  const N=state.settings.alertDays;
+  bs.forEach(b=>{ const p=product(b.productId); const desc=`Batch ${b.batchNo}, ${b.qtyRemaining} ${p.unit} in stock when exported. Expires ${b.expiry}.`;
+    let warn=addDays(b.expiry,-N); if (warn<todayStr()) warn=todayStr();
+    if (warn<b.expiry) lines.push(...ev(b.id+'-warn',warn,`⚠️ ${p.name} (batch ${b.batchNo}) expires in ${daysUntil(b.expiry)-daysUntil(warn)} days`,desc+' Sell or use it first.'));
+    lines.push(...ev(b.id+'-exp',b.expiry,`⛔ ${p.name} (batch ${b.batchNo}) expires today`,desc+' Remove from sale.'));
+  });
+  lines.push('END:VCALENDAR');
+  download(`expiry-reminders-${todayStr()}.ics`, lines.join('\r\n'), 'text/calendar'); toast(`Exported reminders for ${bs.length} batches`);
+}
+function backup(){ download(`inventory-backup-${todayStr()}.json`, JSON.stringify(state,null,2), 'application/json'); toast('Backup downloaded'); }
+function restore(input){
+  const f=input.files[0]; if(!f) return; const r=new FileReader();
+  r.onload=()=>{ try{ const s=JSON.parse(r.result); if(!Array.isArray(s.products)||!Array.isArray(s.batches)||!Array.isArray(s.movements)) throw 0;
+      if(!confirm('Replace ALL current data with this backup?')) return;
+      s.settings=Object.assign(blank().settings,s.settings||{}); s.notified=s.notified||{}; state=s; save(); loadSettingsForm(); toast('Backup restored'); }
+    catch(e){ alert('That file is not a valid inventory backup.'); } input.value=''; };
+  r.readAsText(f);
+}
+function wipe(){ if(confirm('Delete ALL products, batches and history? Download a backup first if you might need it.') && confirm('Are you sure? This cannot be undone.')){ state=blank(); save(); loadSettingsForm(); toast('All data deleted'); } }
+
+/* ============ Settings ============ */
+function loadSettingsForm(){ $('setAlertDays').value=state.settings.alertDays; $('setDefaultReorder').value=state.settings.defaultReorder; $('setCurrency').value=state.settings.currency; renderNotifStatus(); }
+function saveSettings(){
+  const d=Math.floor(+$('setAlertDays').value); if(!(d>=1)){ toast('Alert days must be at least 1'); return; }
+  state.settings.alertDays=d; state.settings.defaultReorder=Math.max(0,+$('setDefaultReorder').value||0); state.settings.currency=$('setCurrency').value||'$';
+  save(); toast('Settings saved');
+}
+
+/* ============ Sample data ============ */
+function loadSample(){
+  if (state.products.length && !confirm('Replace your current data with sample data?')) return;
+  const s=blank(); s.settings=state.settings; const t=todayStr();
+  const P=(name,sku,cat,unit,re,cost,price)=>{const p={id:uid(),name,sku,category:cat,unit,reorderLevel:re,cost,price}; s.products.push(p); return p;};
+  const B=(p,no,expIn,qty,sold,recAgo)=>{const b={id:uid(),productId:p.id,batchNo:no,expiry:addDays(t,expIn),receivedDate:addDays(t,-recAgo),qtyReceived:qty,qtyRemaining:qty-sold}; s.batches.push(b);
+    s.movements.push({id:uid(),ts:1,date:b.receivedDate,type:'received',productId:p.id,batchId:b.id,qty,note:'Supplier delivery'});
+    if (sold) s.movements.push({id:uid(),ts:2,date:addDays(t,-Math.floor(recAgo/2)),type:'sold',productId:p.id,batchId:b.id,qty:sold,price:p.price,note:''}); return b;};
+  const oj=P('Orange Juice 500ml','OJ-500','Juice','bottles',24,0.9,2.5); B(oj,'OJ2411A',12,48,30,40); B(oj,'OJ2412C',75,48,0,5);
+  const cola=P('Cola Can 330ml','CL-330','Soda','cans',48,0.45,1.5); B(cola,'CL-88213',160,240,120,30);
+  const water=P('Spring Water 1.5L','SW-150','Water','bottles',30,0.3,1.0); B(water,'SW1022',-3,24,18,90); B(water,'SW1105',220,60,40,20);
+  const tea=P('Iced Lemon Tea 350ml','ILT-350','Tea','bottles',20,0.7,2.0); B(tea,'LT-5531',27,36,20,25);
+  const en=P('Energy Drink 250ml','EN-250','Energy','cans',24,0.85,2.75); B(en,'EN77810',300,48,40,15);
+  const mango=P('Mango Nectar 1L','MN-1000','Juice','cartons',12,1.2,3.2); B(mango,'MN-0907',45,24,4,10);
+  state=s; save(); toast('Sample data loaded');
+}
+
+/* ============ Init ============ */
+document.querySelectorAll('#nav button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('active',x===b));
+  document.querySelectorAll('section.tab').forEach(s=>s.classList.toggle('active',s.id==='tab-'+b.dataset.tab));
+}));
+(function init(){
+  const t=todayStr(); $('rFrom').value=t.slice(0,8)+'01'; $('rTo').value=t;
+  loadSettingsForm(); renderAll();
+  setInterval(renderAll, 60*60*1000); // re-check alerts hourly while open
+  window.addEventListener('storage', e=>{ if(e.key===KEY){ state=load(); renderAll(); } });
+})();
+</script>
+</body>
+</html>
