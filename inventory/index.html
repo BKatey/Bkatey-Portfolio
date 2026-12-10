@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Beverage Inventory Manager</title>
+<title>Beautiful People Enterprise (BPE) Inventory Manager</title>
 <style>
   :root{
     --bg:#f5f7fa; --card:#fff; --ink:#1d2433; --muted:#667085; --line:#e4e7ec;
@@ -64,7 +64,7 @@
 </head>
 <body>
 <header>
-  <h1>🥤 Beverage Inventory Manager</h1>
+  <h1>Beautiful People Enterprise (BPE) Inventory Manager</h1>
   <span class="today" id="todayLabel"></span>
 </header>
 <nav id="nav">
@@ -338,7 +338,7 @@ function renderDashboard(){
     <div class="stat ${expired?'bad':'ok'}"><div class="n">${expired}</div><div class="l">Expired batches still in stock</div></div>
     <div class="stat ${low?'warn':'ok'}"><div class="n">${low}</div><div class="l">Low / out-of-stock products</div></div>`;
   $('alertBadge').innerHTML = alerts.length ? `<span class="badge">${alerts.length}</span>` : '';
-  document.title = (alerts.length?`(${alerts.length}) `:'') + 'Beverage Inventory Manager';
+  document.title = (alerts.length?`(${alerts.length}) `:'') + 'Beautiful People Enterprise (BPE) Inventory Manager';
   if (!state.products.length) {
     $('alertsList').innerHTML = `<div class="alert info"><span class="grow">Welcome! Start by adding your products, then use <strong>Receive stock</strong> to record batches with their expiry dates. Want to look around first? <button class="btn sm" onclick="loadSample()">Load sample data</button></span></div>`;
   } else if (!alerts.length) {
@@ -608,7 +608,7 @@ function exportICS(){
   const icsEsc=s=>String(s).replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
   const d8=s=>s.replace(/-/g,''); const stamp=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
   const ev=(uidv,date,summary,desc)=>['BEGIN:VEVENT',`UID:${uidv}@bev-inventory`,`DTSTAMP:${stamp}`,`DTSTART;VALUE=DATE:${d8(date)}`,`DTEND;VALUE=DATE:${d8(addDays(date,1))}`,`SUMMARY:${icsEsc(summary)}`,`DESCRIPTION:${icsEsc(desc)}`,'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${icsEsc(summary)}`,'TRIGGER:PT9H','END:VALARM','END:VEVENT'];
-  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Beverage Inventory//EN','CALSCALE:GREGORIAN','X-WR-CALNAME:Inventory expiry reminders'];
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Beverage Inventory//EN','CALSCALE:GREGORIAN','X-WR-CALNAME:BPE inventory expiry reminders'];
   const N=state.settings.alertDays;
   bs.forEach(b=>{ const p=product(b.productId); const desc=`Batch ${b.batchNo}, ${b.qtyRemaining} ${p.unit} in stock when exported. Expires ${b.expiry}.`;
     let warn=addDays(b.expiry,-N); if (warn<todayStr()) warn=todayStr();

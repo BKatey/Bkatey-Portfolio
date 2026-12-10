@@ -1,4 +1,4 @@
-# Beverage Inventory Manager
+# Beautiful People Enterprise (BPE) Inventory Manager
 
 A simple inventory system for a small beverage business. It is one file (`index.html`): open it in Chrome, Edge, Safari or Firefox. There is nothing to install, no account to create, and it works offline.
 
